@@ -1,0 +1,72 @@
+name: Compilar APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bajar mis archivos
+        uses: actions/checkout@v4
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Crear proyecto Android
+        run: flutter create estambul_app --platforms=android --org com.estambul
+
+      - name: Copiar mi codigo
+        run: cp main.dart estambul_app/lib/main.dart
+
+      - name: Agregar librerias
+        working-directory: estambul_app
+        run: flutter pub add shared_preferences http url_launcher flutter_map latlong2 google_mlkit_translation
+
+      - name: Preparar el icono
+        run: |
+          mkdir -p estambul_app/assets
+          cp icon.png estambul_app/assets/icon.png
+          cp icon_foreground.png estambul_app/assets/icon_foreground.png
+          cat > estambul_app/flutter_launcher_icons.yaml <<'EOF'
+          flutter_launcher_icons:
+            android: true
+            ios: false
+            image_path: "assets/icon.png"
+            adaptive_icon_background: "#8C918E"
+            adaptive_icon_foreground: "assets/icon_foreground.png"
+          EOF
+
+      - name: Generar el icono
+        working-directory: estambul_app
+        run: |
+          flutter pub add --dev flutter_launcher_icons
+          dart run flutter_launcher_icons
+
+      - name: Poner nombre a la app
+        working-directory: estambul_app
+        run: sed -i 's#android:label="estambul_app"#android:label="Estambul"#' android/app/src/main/AndroidManifest.xml
+
+      - name: Dar permiso de internet
+        working-directory: estambul_app
+        run: sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+
+      - name: Compilar APK
+        working-directory: estambul_app
+        run: flutter build apk --release
+
+      - name: Guardar el APK para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: estambul-apk
+          path: estambul_app/build/app/outputs/flutter-apk/app-release.apk
