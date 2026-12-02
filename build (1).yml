@@ -77,6 +77,14 @@ jobs:
           flutter pub add --dev flutter_launcher_icons
           dart run flutter_launcher_icons
 
+      - name: Revisar traductor
+        working-directory: estambul_app
+        run: |
+          echo "=== VERSIONES ==="
+          grep -A2 -E "^  google_mlkit" pubspec.lock || true
+          echo "=== REGISTRO EN ANDROID ==="
+          grep -n -i "mlkit\|translation" android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java || echo "NO ESTA REGISTRADO"
+
       - name: Compilar APK
         working-directory: estambul_app
         run: flutter build apk --release --no-shrink
