@@ -52,7 +52,9 @@ jobs:
 
       - name: Agregar librerias
         working-directory: estambul_app
-        run: flutter pub add shared_preferences http url_launcher flutter_map latlong2 google_mlkit_translation:^0.15.1 speech_to_text flutter_tts geolocator
+        run: |
+          flutter pub add shared_preferences http url_launcher flutter_map latlong2 speech_to_text flutter_tts geolocator
+          flutter pub add google_mlkit_translation:^0.13.0
 
       - name: Preparar imagenes, nombre y permisos
         run: |
@@ -93,6 +95,20 @@ jobs:
         run: |
           flutter pub add --dev flutter_launcher_icons
           dart run flutter_launcher_icons
+
+      - name: Revisar traductor
+        working-directory: estambul_app
+        run: |
+          echo "=== VERSIONES ==="
+          grep -A2 -E "^  google_mlkit" pubspec.lock || true
+          echo "=== REGISTRO EN ANDROID ==="
+          grep -n -i "mlkit\|translation" android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java || echo "NO ESTA REGISTRADO"
+
+      - name: Apagar el recorte de codigo (R8)
+        run: |
+          printf '\nshrink=false\n' >> estambul_app/android/gradle.properties
+          echo "=== gradle.properties ==="
+          cat estambul_app/android/gradle.properties
 
       - name: Compilar APK
         working-directory: estambul_app
