@@ -31,7 +31,9 @@ jobs:
 
       - name: Agregar librerias
         working-directory: estambul_app
-        run: flutter pub add shared_preferences http url_launcher flutter_map latlong2 google_mlkit_translation speech_to_text flutter_tts geolocator
+        run: |
+          flutter pub add shared_preferences http url_launcher flutter_map latlong2 speech_to_text flutter_tts geolocator
+          flutter pub add google_mlkit_translation:^0.13.0
 
       - name: Preparar imagenes, nombre y permisos
         run: |
