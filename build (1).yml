@@ -1,0 +1,96 @@
+name: Compilar APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bajar mis archivos
+        uses: actions/checkout@v4
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Crear proyecto Android
+        run: flutter create estambul_app --platforms=android --org com.estambul
+
+      - name: Copiar mi codigo
+        run: cp main.dart estambul_app/lib/main.dart
+
+      - name: Agregar librerias
+        working-directory: estambul_app
+        run: |
+          flutter pub add shared_preferences http url_launcher flutter_map latlong2 speech_to_text flutter_tts geolocator
+          flutter pub add google_mlkit_translation:^0.13.0
+
+      - name: Preparar imagenes, nombre y permisos
+        run: |
+          mkdir -p estambul_app/assets
+          cp icon.png icon_foreground.png logo.png estambul_app/assets/
+          cat > estambul_app/flutter_launcher_icons.yaml <<'EOF2'
+          flutter_launcher_icons:
+            android: true
+            ios: false
+            image_path: "assets/icon.png"
+            adaptive_icon_background: "#25272E"
+            adaptive_icon_foreground: "assets/icon_foreground.png"
+          EOF2
+          python3 - <<'PY'
+          import re
+          # 1) Declarar el logo como recurso de la app
+          p = 'estambul_app/pubspec.yaml'
+          s = open(p, encoding='utf-8').read()
+          if 'assets/logo.png' not in s:
+              s = s.replace('uses-material-design: true', 'uses-material-design: true\n  assets:\n    - assets/logo.png', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          # 2) Nombre de la app y permisos
+          p = 'estambul_app/android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          nombres = ['INTERNET', 'RECORD_AUDIO', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION']
+          permisos = ''.join('    <uses-permission android:name="android.permission.%s"/>\n' % n for n in nombres)
+          s = s.replace('<application', permisos + '    <application', 1)
+          consultas = ('        <intent><action android:name="android.speech.RecognitionService"/></intent>\n'
+                       '        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>\n')
+          if '<queries>' in s:
+              s = s.replace('<queries>', '<queries>\n' + consultas, 1)
+          else:
+              s = s.replace('</manifest>', '    <queries>\n' + consultas + '    </queries>\n</manifest>', 1)
+          s = re.sub(r'android:label="[^"]*"', 'android:label="Proyecto Babel"', s, count=1)
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+
+      - name: Generar el icono
+        working-directory: estambul_app
+        run: |
+          flutter pub add --dev flutter_launcher_icons
+          dart run flutter_launcher_icons
+
+      - name: Revisar traductor
+        working-directory: estambul_app
+        run: |
+          echo "=== VERSIONES ==="
+          grep -A2 -E "^  google_mlkit" pubspec.lock || true
+          echo "=== REGISTRO EN ANDROID ==="
+          grep -n -i "mlkit\|translation" android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java || echo "NO ESTA REGISTRADO"
+
+      - name: Compilar APK
+        working-directory: estambul_app
+        run: flutter build apk --release --no-shrink
+
+      - name: Guardar el APK para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: proyecto-babel-apk
+          path: estambul_app/build/app/outputs/flutter-apk/app-release.apk
